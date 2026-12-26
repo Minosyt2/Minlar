@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MINLAR</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080808;color:white;
+ font-family:Arial,sans-serif;min-height:100vh;
+ display:flex;justify-content:center;align-items:center;
+ padding:20px;
+}
+.container{
+ width:100%;max-width:440px;padding:35px;
+ background:#111;border:1px solid #292929;
+ border-radius:20px;box-shadow:0 0 35px #e0000030;
+}
+.logo{text-align:center;font-size:42px;font-weight:900;
+ letter-spacing:5px;color:#ff2020;text-shadow:0 0 20px #ff0000}
+.subtitle{text-align:center;color:#888;margin:10px 0 30px}
+h2{font-size:23px;margin-bottom:20px}
+input,textarea{
+ width:100%;padding:14px;margin:7px 0;
+ background:#080808;color:white;border:1px solid #333;
+ border-radius:9px;font-size:15px;outline:none;
+}
+input:focus,textarea:focus{border-color:#ff2020}
+button{
+ width:100%;padding:14px;margin-top:12px;
+ background:#ed1717;color:white;border:0;
+ border-radius:9px;font-size:15px;font-weight:bold;
+ cursor:pointer;
+}
+button:hover{background:#ff3535}
+.secondary{background:#242424}
+.secondary:hover{background:#333}
+.hidden{display:none}
+.message{color:#ff7777;text-align:center;margin-top:15px;font-size:14px}
+.success{color:#65e99a}
+.switch{text-align:center;color:#aaa;margin-top:20px;font-size:14px}
+.switch span{color:#ff3333;cursor:pointer}
+.footer{text-align:center;color:#666;font-size:11px;margin-top:30px}
+.profile{text-align:center}
+.avatar{
+ width:75px;height:75px;border-radius:50%;
+ background:#292929;border:2px solid #ff2020;
+ display:flex;align-items:center;justify-content:center;
+ font-size:30px;margin:15px auto;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+ <div class="logo">MINLAR</div>
+ <div class="subtitle">Your private social world.</div>
+
+ <section id="auth">
+  <div id="login">
+   <h2>Welcome back</h2>
+   <input id="loginEmail" type="email" placeholder="Email">
+   <input id="loginPassword" type="password" placeholder="Password">
+   <button id="loginBtn">LOG IN</button>
+   <div class="switch">New to MINLAR? <span id="showSignup">Create account</span></div>
+  </div>
+
+  <div id="signup" class="hidden">
+   <h2>Create your account</h2>
+   <input id="newName" placeholder="Display name">
+   <input id="newUsername" placeholder="Username">
+   <input id="newEmail" type="email" placeholder="Email">
+   <input id="newPassword" type="password" placeholder="Password (minimum 6 characters)">
+   <button id="signupBtn">CREATE ACCOUNT</button>
+   <div class="switch">Already registered? <span id="showLogin">Log in</span></div>
+  </div>
+ </section>
+
+ <section id="account" class="hidden">
+  <div class="profile">
+   <h2>Welcome to MINLAR</h2>
+   <div class="avatar">M</div>
+   <p id="userEmail" style="color:#aaa"></p>
+  </div>
+  <h2>Your profile</h2>
+  <input id="profileName" placeholder="Display name">
+  <input id="profileUsername" placeholder="Username">
+  <textarea id="profileBio" placeholder="Tell us about yourself"></textarea>
+  <button id="saveProfile">SAVE PROFILE</button>
+  <button id="logoutBtn" class="secondary">LOG OUT</button>
+ </section>
+
+ <div id="message" class="message"></div>
+ <div class="footer">Created by Minoş Games</div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://qttsswvudcavxqhzrkag.supabase.co";
+const SUPABASE_KEY = "sb_publishable_lBU64sELH6QmNCWooB96vg_Fa-UKUJJ";
+
+const message = document.getElementById("message");
+
+if (
+ !SUPABASE_URL.startsWith("https://") ||
+ SUPABASE_KEY.includes("PASTE_")
+) {
+ message.textContent = "Add your Supabase URL and Publishable key in the code.";
+} else {
+ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+ function showMessage(text, success=false) {
+  message.textContent = text;
+  message.className = success ? "message success" : "message";
+ }
+
+ function showScreen(screen) {
+  document.getElementById("auth").classList.toggle("hidden",screen==="account");
+  document.getElementById("account").classList.toggle("hidden",screen!=="account");
+ }
+
+ document.getElementById("showSignup").onclick = () => {
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("signup").classList.remove("hidden");
+  showMessage("");
+ };
+
+ document.getElementById("showLogin").onclick = () => {
+  document.getElementById("signup").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+  showMessage("");
+ };
+
+ async function loadProfile(user) {
+  showScreen("account");
+  document.getElementById("userEmail").textContent = user.email || "";
+
+  const {data,error} = await db
+   .from("profiles")
+   .select("*")
+   .eq("id",user.id)
+   .maybeSingle();
+
+  if(error) {
+   showMessage("Could not load profile: " + error.message);
+   return;
+  }
+
+  if(data) {
+   document.getElementById("profileName").value = data.display_name || "";
+   document.getElementById("profileUsername").value = data.username || "";
+   document.getElementById("profileBio").value = data.bio || "";
+  }
+ }
+
+ document.getElementById("signupBtn").onclick = async () => {
+  const name = document.getElementById("newName").value.trim();
+  const username = document.getElementById("newUsername").value.trim();
+  const email = document.getElementById("newEmail").value.trim();
+  const password = document.getElementById("newPassword").value;
+
+  if(!name || !username || !email || !password) {
+   showMessage("Please fill in all fields.");
+   return;
+  }
+  if(password.length < 6) {
+   showMessage("Password must contain at least 6 characters.");
+   return;
+  }
+
+  const {data,error} = await db.auth.signUp({
+   email,password,
+   options:{data:{username,display_name:name}}
+  });
+
+  if(error) {
+   showMessage(error.message);
+   return;
+  }
+
+  if(data.session) {
+   await loadProfile(data.user);
+   showMessage("Account created!",true);
+  } else {
+   showMessage("Check your email to confirm your account.",true);
+  }
+ };
+
+ document.getElementById("loginBtn").onclick = async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+
+  const {data,error} = await db.auth.signInWithPassword({email,password});
+
+  if(error) {
+   showMessage(error.message);
+   return;
+  }
+
+  await loadProfile(data.user);
+  showMessage("You are logged in!",true);
+ };
+
+ document.getElementById("saveProfile").onclick = async () => {
+  const {data:{user}} = await db.auth.getUser();
+  if(!user) return;
+
+  const {error} = await db.from("profiles").update({
+   display_name:document.getElementById("profileName").value.trim(),
+   username:document.getElementById("profileUsername").value.trim(),
+   bio:document.getElementById("profileBio").value.trim()
+  }).eq("id",user.id);
+
+  if(error) showMessage(error.message);
+  else showMessage("Profile saved!",true);
+ };
+
+ document.getElementById("logoutBtn").onclick = async () => {
+  const {error} = await db.auth.signOut();
+  if(error) {
+   showMessage(error.message);
+   return;
+  }
+  showScreen("login");
+  document.getElementById("login").classList.remove("hidden");
+  document.getElementById("signup").classList.add("hidden");
+  showMessage("Logged out.",true);
+ };
+
+ db.auth.onAuthStateChange((event,session) => {
+  if(event === "SIGNED_IN" && session?.user) {
+   loadProfile(session.user);
+  }
+  if(event === "SIGNED_OUT") showScreen("login");
+ });
+
+ db.auth.getSession().then(({data}) => {
+  if(data.session) loadProfile(data.session.user);
+ });
+}
+</script>
+</body>
+</html>
